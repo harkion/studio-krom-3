@@ -49,6 +49,7 @@ export default function StreetView() {
         <p>Walk around and explore the stories of the night.</p>
         {error && <p role="alert">{error}</p>}
       </div>
+       <div id="street-toolbar" className="sv-toolbar">
       <p className="sv-hint">
         <span id="area-name">Station</span>
         <span className="sv-desktop-hint">
@@ -59,6 +60,7 @@ export default function StreetView() {
         </span>
       </p>
       <p id="audio-status" className="sv-status" role="status" />
+      </div>
       <div id="choice-box" className="sv-choice hidden">
         <p id="choice-text" />
         <button id="listen-btn">Stop and listen</button>
