@@ -1315,27 +1315,16 @@ export function mountStreet(
   const choiceBox = element("choice-box");
   const choiceText = element("choice-text");
   const listenBtn = element("listen-btn");
-  const passBtn = element("pass-btn");
-
   let current: Station | null = null;
-  let listening = false;
-  const passed: Station[] = [];
-  const heard: Station[] = []; // stories you pressed Listen on
-  const listenLabel = listenBtn.textContent; // the normal text of the Listen button
-
-  // ---- Transcript (see transcript.ts) ----
-  // Uses the button with id="transcript-btn" in page.tsx. Until that button
-  // exists, a TEMPORARY "Transcript" button is added next to the other two.
-  // Once the real button is in page.tsx, this temporary one is no longer made.
-  let tempTranscriptBtn: HTMLButtonElement | null = null;
-  if (!host.querySelector("#transcript-btn")) {
-    tempTranscriptBtn = document.createElement("button");
-    tempTranscriptBtn.id = "transcript-btn";
-    tempTranscriptBtn.textContent = "Transcript";
-    choiceBox.appendChild(tempTranscriptBtn);
-  }
   const transcriptBtn = element("transcript-btn");
   const transcript = createTranscript(host, choiceBox, transcriptBtn);
+
+  on(transcriptBtn, "click", function () {
+    if (!current) return;
+    if (transcript.isOpen()) transcript.close();
+    else transcript.open(current, readTranscript(current), current.color, current.mesh);
+    host.focus();
+  });
 
   function checkNearbyInstallations() {
     if (!started) return;
@@ -1347,10 +1336,9 @@ export function mountStreet(
       inst.mesh.position.z = inst.z + WORLD_LENGTH * Math.round((camera.position.z - inst.z) / WORLD_LENGTH);
 
       const distance = camera.position.distanceTo(inst.mesh.position);
-      if (distance > SILENT_DISTANCE && passed.includes(inst)) passed.splice(passed.indexOf(inst), 1);
       if (!inst.sound.buffer) continue;
-      const isClose = distance < SILENT_DISTANCE && !passed.includes(inst);
 
+      const isClose = distance < SILENT_DISTANCE;
       if (isClose && !inst.sound.isPlaying) inst.sound.play();
       if (!isClose && inst.sound.isPlaying) inst.sound.stop();
 
@@ -1358,12 +1346,10 @@ export function mountStreet(
       inst.sound.setVolume(boxIsOpen && inst !== current ? 0 : 1);
     }
     // Keep your existing choice box logic if you still want the popup when very close (e.g., within 3.5 meters)
-    if (listening) return;
     let nearest: Station | null = null;
     let nearestDistance = 999;
 
         for (const inst of installations) {
-          if (passed.includes(inst)) continue;
             const distance = camera.position.distanceTo(inst.mesh.position);
             if (distance < nearestDistance) {
                 nearestDistance = distance;
@@ -1387,7 +1373,6 @@ if (nearest && nearestDistance < CHOICE_RANGE) {
             // Tell visitors this recording uses an AI narrator; playback stays unchanged.
             if (nearest.audio_status === "ready" && nearest.voice_id) choiceText.textContent += " — AI-narrated";
 
-      listenBtn.textContent = heard.includes(nearest) ? "Listen again" : listenLabel;
       choiceBox.classList.remove("hidden");
     } else {
       current = null;
@@ -1415,51 +1400,18 @@ if (nearest && nearestDistance < CHOICE_RANGE) {
         }
 
 
-    if (!heard.includes(selected)) heard.push(selected);
     setAudioPaused(false); // pressing Listen always turns the sound back on
     const request = ++playbackRequest;
-    listening = true;
-    paused = true;
-    keys.forward = keys.back = keys.left = keys.right = false;
-    joystick.x = joystick.y = 0;
-    choiceText.textContent = "Starting story…";
-    listenBtn.classList.add("hidden");
-    passBtn.textContent = "Continue walking";
+    host.focus();
     void listener.context.resume().then(() => {
       if (disposed || request !== playbackRequest || current !== selected) return;
       if (selected.sound.isPlaying) selected.sound.stop();
       selected.sound.setVolume(1);
       selected.sound.play();
-      choiceText.textContent = selected.audio_status === "ready" && selected.voice_id ? "Listening — AI-narrated story…" : "Listening…";
     }).catch(() => {
       if (disposed || request !== playbackRequest) return;
-      listening = false;
-      paused = false;
-      listenBtn.classList.remove("hidden");
-      element("audio-status").textContent = "Audio could not start. Try again or continue walking.";
+      element("audio-status").textContent = "Audio could not start. Try Replay again.";
     });
-  });
-
-  on(passBtn, "click", function () {
-    if (!current) return;
-
-    playbackRequest++;
-    if (current.sound.isPlaying) current.sound.stop();
-    passed.push(current);
-    current = null;
-    listening = false;
-    paused = false;
-    host.focus();
-
-    listenBtn.classList.remove("hidden");
-    passBtn.textContent = "Keep walking";
-    choiceBox.classList.add("hidden");
-  });
-  on(transcriptBtn, "click", function () {
-    if (!current) return;
-    if (transcript.isOpen()) transcript.close();
-    else transcript.open(current, readTranscript(current), current.color, current.mesh);
-    host.focus(); // so the walking keys (and closing with a key) keep working
   });
 
   // ---- Sound controls: pause, mute, exit ----
@@ -1534,7 +1486,6 @@ if (nearest && nearestDistance < CHOICE_RANGE) {
     disposed = true;
     sky.dispose();
     transcript.dispose();
-    tempTranscriptBtn?.remove();
     window.clearTimeout(introTimer);
     window.clearTimeout(fadeTimer);
     controls.remove();

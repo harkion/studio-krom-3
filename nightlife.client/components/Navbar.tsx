@@ -1,13 +1,31 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import NightLightBrand from './NightLightBrand';
 
 export default function Navbar() {
     const pathname = usePathname();
     const [menuOpen, setMenuOpen] = useState(false);
+    const [streetNavOpen, setStreetNavOpen] = useState(false);
+    const streetNav = useRef<HTMLDivElement>(null);
+    const streetTab = useRef<HTMLButtonElement>(null);
+    const isStreetView = pathname === '/street-view';
+
+    useEffect(() => {
+        if (!isStreetView || !streetNavOpen) return;
+
+        function closeOutside(event: PointerEvent) {
+            if (event.target instanceof Node && !streetNav.current?.contains(event.target)) {
+                setStreetNavOpen(false);
+                setMenuOpen(false);
+            }
+        }
+
+        window.addEventListener('pointerdown', closeOutside);
+        return () => window.removeEventListener('pointerdown', closeOutside);
+    }, [isStreetView, streetNavOpen]);
 
     const desktopNavItems = [
         { name: 'Home', href: '/' },
@@ -30,7 +48,7 @@ export default function Navbar() {
         return () => window.removeEventListener('keydown', closeOnEscape);
     }, [menuOpen]);
 
-    return (
+    const header = (
         <header className="relative z-20 h-[78px] border-b border-[#35434f] bg-[#17212b] px-8 flex items-center justify-between">
             <NightLightBrand />
 
@@ -83,7 +101,7 @@ export default function Navbar() {
                             key={item.href}
                             href={item.href}
                             aria-current={isActive ? 'page' : undefined}
-                            onClick={() => setMenuOpen(false)}
+                            onClick={() => { setMenuOpen(false); setStreetNavOpen(false); }}
                             className={`block rounded-lg px-4 py-3 transition ${
                                 isActive
                                     ? 'bg-[#253541] text-[#7ee0d1]'
@@ -97,4 +115,34 @@ export default function Navbar() {
             </nav>
         </header>
     );
+    if (!isStreetView) return header;
+
+    return (
+        <div
+            ref={streetNav}
+            className="street-nav"
+            data-open={streetNavOpen}
+            onKeyDown={(event) => {
+                if (event.key !== 'Escape') return;
+                setMenuOpen(false);
+                setStreetNavOpen(false);
+                streetTab.current?.focus();
+            }}
+        >
+            <div id="street-site-header" className="street-nav-panel">{header}</div>
+            <button
+                ref={streetTab}
+                className="street-nav-edge"
+                type="button"
+                aria-label="Toggle Street View navigation"
+                aria-controls="street-site-header"
+                aria-expanded={streetNavOpen}
+                onClick={() => {
+                    setStreetNavOpen((open) => !open);
+                    setMenuOpen(false);
+                }}
+            />
+        </div>
+    );
+
 }
