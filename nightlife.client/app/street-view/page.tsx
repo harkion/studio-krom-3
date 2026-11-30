@@ -85,8 +85,8 @@ export default function StreetView() {
       
       <div id="choice-box" className="sv-choice hidden">
         <p id="choice-text" />
-        <button id="listen-btn">Stop and listen</button>
-        <button id="pass-btn">Keep walking</button>
+        <button id="listen-btn">Replay</button>
+        <button id="transcript-btn" type="button">Read the story</button>
       </div>
       
       <div id="joystick" className="sv-joystick hidden" aria-hidden="true">
