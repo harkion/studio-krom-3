@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { supabase } from "@/lib/supabase";
 import { wrapStreetZ, streetArea, WORLD_LENGTH } from "./loop-path";
 import { addNightSky } from "./night-sky";
+import { createTranscript, readTranscript } from "./transcript";
 
 export type StoryData = {
   id: string | number;
@@ -1315,6 +1316,15 @@ export function mountStreet(
   const choiceText = element("choice-text");
   const listenBtn = element("listen-btn");
   let current: Station | null = null;
+  const transcriptBtn = element("transcript-btn");
+  const transcript = createTranscript(host, choiceBox, transcriptBtn);
+
+  on(transcriptBtn, "click", function () {
+    if (!current) return;
+    if (transcript.isOpen()) transcript.close();
+    else transcript.open(current, readTranscript(current), current.color, current.mesh);
+    host.focus();
+  });
 
   function checkNearbyInstallations() {
     if (!started) return;
@@ -1458,6 +1468,10 @@ if (nearest && nearestDistance < CHOICE_RANGE) {
       inst.mesh.position.y = inst.baseY + Math.sin(time + i) * 0.2;
     });
 
+    // Close the transcript when its orb is no longer the nearby one.
+    if (transcript.isOpen() && transcript.openKey() !== current) transcript.close();
+    transcript.update(camera, delta);
+
     sky.update(camera, time);
     renderer.render(scene, camera);
   });
@@ -1471,6 +1485,7 @@ if (nearest && nearestDistance < CHOICE_RANGE) {
   return () => {
     disposed = true;
     sky.dispose();
+    transcript.dispose();
     window.clearTimeout(introTimer);
     window.clearTimeout(fadeTimer);
     controls.remove();
