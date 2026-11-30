@@ -32,3 +32,72 @@ body {
 .night-light-brand svg { display:block; width:48px; height:60px; overflow:visible; }
 .night-light-brand .name { font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-size:21px; font-weight:200; letter-spacing:.12em; line-height:1.05; color:#76736b; }
 .night-light-brand .name b { display:block; font-weight:200; }
+
+body:has(.street-nav) {
+    --street-header-height: 56px;
+    --street-header-transition: 380ms cubic-bezier(.22, .7, .24, 1);
+}
+
+.street-nav {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 30;
+    transform: translateY(-100%);
+    transition: transform var(--street-header-transition);
+}
+
+.street-nav[data-open="false"] {
+    animation: street-nav-enter 620ms ease-in-out;
+}
+
+@keyframes street-nav-enter {
+    0%, 25% { translate: 0 100%; }
+    100% { translate: 0 0; }
+}
+
+.street-nav[data-open="true"],
+.street-nav:has(.street-nav-panel :focus-visible) {
+    transform: translateY(0);
+    animation: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .street-nav:hover {
+        transform: translateY(0);
+        animation: none;
+    }
+}
+
+.street-nav-panel > header {
+    height: var(--street-header-height);
+    padding-inline: clamp(12px, 3vw, 32px);
+}
+
+.street-nav-panel .night-light-brand svg {
+    width: 32px;
+    height: 40px;
+}
+
+.street-nav-panel .night-light-brand .name {
+    font-size: 16px;
+}
+
+.street-nav-edge {
+    position: absolute;
+    inset: 100% 0 auto;
+    height: 12px;
+    background: transparent;
+    cursor: pointer;
+}
+
+.street-nav-edge:focus-visible {
+    outline: 2px solid #7ee0d1;
+    outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .street-nav {
+        animation: none !important;
+        transition: none;
+    }
+}
