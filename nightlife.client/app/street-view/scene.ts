@@ -56,6 +56,78 @@ export function mountStreet(
   const CHOICE_RANGE = 3.5;
   const FULL_VOLUME_DISTANCE = 2; // closer than this (metres): full volume
   const SILENT_DISTANCE = 8; // further than this (metres): no sound
+  // Base sounds: one quiet loop for each section of the street.
+  // The loop plays during the whole section and fades into the next one.
+  //   volume: 0 is silent, 1 is full. Keep these the quietest sounds in the project.
+  const BASE_SOUNDS = [
+    { area: "Station", file: "/background.sound/station/background-loop-station.mp3", volume: 0.1},
+    { area: "Bar Street", file: "/background.sound/bar-street/background-loop-bar.mp3", volume: 0.25 },
+    { area: "Alley", file: "/background.sound/alley/background-loop-alley.mp3", volume: 0.1 },
+  ];
+  const BASE_VOLUME_DURING_STORY = 0; // 0 = completely muted while you are at a story
+  const BASE_FADE_SECONDS = 0.8; // bigger number = slower fade between sections
+
+  // Spot sounds: sounds that come from one place in the street, like the story orbs.
+  // They get louder as you walk closer and are silent when you are far away.
+  type SpotSound = {
+    name: string;
+    file: string;
+    x: number; // where the sound is
+    z: number; // where the sound is (z is negative when you walk forward)
+    loop: boolean; // true: plays all the time. false: plays now and then.
+    gapSeconds?: [number, number]; // only for loop: false. Wait between this min and max seconds
+    fullVolumeDistance: number; // closer than this (metres): full volume
+    silentDistance: number; // further than this (metres): no sound
+    volume: number; // 0 is silent, 1 is full
+  };
+  // Add one line per sound. Only add lines for files that exist in public/background.sound/.
+  // Example (remove the // to use it):
+  // { name: "Alley cat", file: "/background.sound/alley/spot-cat.mp3",
+  //   x: 3, z: -190, loop: false, gapSeconds: [30, 70], fullVolumeDistance: 3, silentDistance: 12, volume: 0.4 },
+  const SPOT_SOUNDS: SpotSound[] = [
+    // ---- BAR STREET: songs from the clubs (always from the same spot, start at a random moment) ----
+    // x and z are placeholders. Set the real ones with the P key.
+    { name: "Techno club", file: "/background.sound/bar-street/techno-club.mp3",
+      x: 4, z: -95, loop: true, fullVolumeDistance: 3, silentDistance: 18, volume: 0.5 },
+    { name: "Spanish music", file: "/background.sound/bar-street/spanish-music.mp3",
+      x: -4, z: -115, loop: true, fullVolumeDistance: 3, silentDistance: 18, volume: 0.5 },
+    { name: "Party in the USA", file: "/background.sound/bar-street/party-in-the-usa.mp3",
+      x: 4, z: -135, loop: true, fullVolumeDistance: 3, silentDistance: 18, volume: 0.5 },
+    { name: "Silent disco", file: "/background.sound/bar-street/silent-disco.mp3",
+      x: -4, z: -150, loop: true, fullVolumeDistance: 3, silentDistance: 18, volume: 0.5 },
+    // ---- STATION ----
+    // Train: plays now and then, a random wait of 30 to 70 seconds between times.
+    { name: "Train", file: "/background.sound/station/train-sound.mp3",
+      x: 6, z: -30, loop: false, gapSeconds: [30, 70], fullVolumeDistance: 5, silentDistance: 35, volume: 0.4 },
+    // Announcement: from the speakers, plays now and then, a random wait of 60 to 120 seconds.
+    { name: "Train announcement", file: "/background.sound/station/train-announcement.mp3",
+      x: 0, z: -45, loop: false, gapSeconds: [60, 120], fullVolumeDistance: 6, silentDistance: 35, volume: 0.3 },    // ---- ALLEY: add later ----
+  ];
+
+  // ---- RANDOM SOUNDS: happen a few times per visit to a section, at random moments while you walk ----
+  //   area: the section it happens in. minTimes/maxTimes: how often per visit (1 to 2 = once or twice).
+  //   (triggerDistance is not used any more, but leave it in.)
+  const SECTION_Z_RANGE: Record<string, [number, number]> = {
+    "Station": [0, -80],
+    "Bar Street": [-80, -160],
+    "Alley": [-160, -240],
+  };
+  type RandomSound = {
+    name: string;
+    file: string;
+    area: string;
+    minTimes: number;
+    maxTimes: number;
+    triggerDistance: number;
+    fullVolumeDistance: number;
+    silentDistance: number;
+    volume: number;
+  };
+  const RANDOM_SOUNDS: RandomSound[] = [
+    { name: "Glass breaking", file: "/background.sound/bar-street/glass-breaking.mp3",
+      area: "Bar Street", minTimes: 1, maxTimes: 2, triggerDistance: 14,
+      fullVolumeDistance: 3, silentDistance: 20, volume: 0.35 },
+  ];  
   const scene = new THREE.Scene();
 
   // Night sky, stars, moon and fog (see night-sky.ts)
@@ -1143,6 +1215,81 @@ export function mountStreet(
       );
     return inst;
   });
+
+    // Create one looping base sound for every section. They all play all the time;
+  // only the section you are in is above volume 0.
+  const baseSounds = BASE_SOUNDS.map((base) => {
+    const sound = new THREE.Audio(listener);
+    audioLoader.load(base.file, (buffer) => {
+      if (disposed) return;
+      sound.setBuffer(buffer);
+      sound.setLoop(true);
+      sound.offset = Math.random() * buffer.duration; // start at a random moment
+      sound.setVolume(0);
+      sound.play(); // starts after the first click or key press
+    });
+    return { base, sound, target: -1 };
+  });
+
+  // Create one positional sound for every spot in SPOT_SOUNDS.
+  const spotSounds = SPOT_SOUNDS.map((spot) => {
+    const object = new THREE.Object3D();
+    object.position.set(spot.x, 1.6, spot.z);
+    scene.add(object);
+
+    const sound = new THREE.PositionalAudio(listener);
+    sound.setDistanceModel("linear");
+    sound.setRefDistance(spot.fullVolumeDistance);
+    sound.setMaxDistance(spot.silentDistance);
+    sound.setRolloffFactor(1);
+    sound.setLoop(spot.loop);
+    sound.setVolume(spot.volume);
+    object.add(sound);
+
+    audioLoader.load(spot.file, (buffer) => {
+      if (disposed) return;
+      sound.setBuffer(buffer);
+    });
+
+    // For sounds that play now and then: when is the next time it may play?
+    const [minGap, maxGap] = spot.gapSeconds ?? [0, 0];
+    const nextPlayAt = minGap + Math.random() * (maxGap - minGap);
+    // Muffled sound, like it comes from inside the club.
+    let filter: BiquadFilterNode | null = null;
+    if (spot.muffle) {
+      filter = listener.context.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = spot.muffle;
+      sound.setFilter(filter);
+    }
+    return { spot, object, sound, filter, target: spot.volume, nextPlayAt };  });
+  // Create the random sounds (glass). Each one is moved to a new random spot when it plays.
+  const randomSounds = RANDOM_SOUNDS.map((random) => {
+    const object = new THREE.Object3D();
+    scene.add(object);
+
+    const sound = new THREE.PositionalAudio(listener);
+    sound.setDistanceModel("linear");
+    sound.setRefDistance(random.fullVolumeDistance);
+    sound.setMaxDistance(random.silentDistance);
+    sound.setRolloffFactor(1);
+    sound.setLoop(false);
+    sound.setVolume(random.volume);
+    object.add(sound);
+
+    audioLoader.load(random.file, (buffer) => {
+      if (disposed) return;
+      sound.setBuffer(buffer);
+    });
+
+    return { random, object, sound, plannedPlaces: [] as THREE.Vector3[], wasInSection: false, target: random.volume };
+  });
+  // TEMPORARY helper: press P to print where you are standing.
+  // Delete this when you have your coordinates.
+  on(window, "keydown", ((e: KeyboardEvent) => {
+    if (e.key === "p")
+      console.log(`x: ${camera.position.x.toFixed(1)}, z: ${camera.position.z.toFixed(1)}`);
+  }) as EventListener);
   function beginExperience() {
     if (disposed || started) return;
     started = true;
@@ -1328,7 +1475,108 @@ export function mountStreet(
 
   function checkNearbyInstallations() {
     if (!started) return;
+        // The closer you are to a story, the quieter all the other sounds get.
+    // others = 1: other sounds at full volume. others = 0: other sounds muted.
+    let nearestStory = Infinity;
+    for (const inst of installations) {
+      const instZ = inst.z + WORLD_LENGTH * Math.round((camera.position.z - inst.z) / WORLD_LENGTH);
+      const dx = camera.position.x - inst.mesh.position.x;
+      const d = Math.hypot(dx, camera.position.z - instZ);
+      if (d < nearestStory) nearestStory = d;
+    }
+    let others = (nearestStory - FULL_VOLUME_DISTANCE) / (SILENT_DISTANCE - FULL_VOLUME_DISTANCE);
+    others = Math.min(1, Math.max(0, others));
+    if (current !== null) others = 0; // the "listen or keep walking" box is open
+        // Base sounds: only the loop of the section you are in is heard.
+    // It gets much quieter while a story is open, so the story stays clear.
+    const areaNow = streetArea(camera.position.z);
+    const sectionNow = areaNow === "Station" || areaNow === "Bar Street" ? areaNow : "Alley";
+    for (const item of baseSounds) {
+      const level = sectionNow === item.base.area
+        ? item.base.volume * others
+        : 0;
+      if (item.target !== level) {
+        item.target = level;
+        item.sound.gain.gain.setTargetAtTime(level, listener.context.currentTime, BASE_FADE_SECONDS / 3);
+      }
+    }
 
+    // Spot sounds: like the story orbs, they depend on how far you are from the spot.
+    for (const item of spotSounds) {
+      // The street loops, so keep each spot on the closest copy of the street.
+      item.object.position.z = item.spot.z + WORLD_LENGTH * Math.round((camera.position.z - item.spot.z) / WORLD_LENGTH);
+
+      if (!item.sound.buffer) continue;
+      const distance = camera.position.distanceTo(item.object.position);
+      const isClose = distance < item.spot.silentDistance;
+      if (item.filter && item.sound.isPlaying) {
+        // Muffled from the street, clearer when you stand at the door.
+        const cutoff = distance < item.spot.fullVolumeDistance ? 3000 : (item.spot.muffle ?? 600);
+        item.filter.frequency.setTargetAtTime(cutoff, listener.context.currentTime, 0.3);
+      }
+      if (item.spot.loop) {
+        // Plays all the time while you are close.
+        if (isClose && !item.sound.isPlaying) {
+          // Start from a random moment in the song, not from the beginning.
+          item.sound.offset = Math.random() * (item.sound.buffer?.duration ?? 0);
+          item.sound.play();
+        }        if (!isClose && item.sound.isPlaying) item.sound.stop();
+      } else if (isClose && !item.sound.isPlaying && listener.context.currentTime >= item.nextPlayAt) {
+        // Plays once, then waits a random time before it may play again.
+        item.sound.play();
+        const [minGap, maxGap] = item.spot.gapSeconds ?? [20, 60];
+        item.nextPlayAt = listener.context.currentTime + (item.sound.buffer?.duration ?? 0)
+          + minGap + Math.random() * (maxGap - minGap);
+      }
+
+      // Quieter while a story is open, so the story stays clear.
+      const level = item.spot.volume * others;
+            if (item.target !== level) {
+        item.target = level;
+        item.sound.gain.gain.setTargetAtTime(level, listener.context.currentTime, 0.3);
+      }
+    }
+        // Random sounds (glass): planned at new random points each time you enter the section.
+        for (const item of randomSounds) {
+          const inSection = sectionNow === item.random.area;
+          if (inSection && !item.wasInSection) {
+            // You just entered the section: choose how many times and where.
+            const [zStart, zEnd] = SECTION_Z_RANGE[item.random.area];
+            const times = item.random.minTimes
+              + Math.floor(Math.random() * (item.random.maxTimes - item.random.minTimes + 1));
+            item.plannedPlaces = [];
+            for (let n = 0; n < times; n++) {
+              item.plannedPlaces.push(
+                new THREE.Vector3(0, 1.6, zStart + Math.random() * (zEnd - zStart)),
+              );
+            }
+          }
+          item.wasInSection = inSection;
+          if (!inSection || !item.sound.buffer) continue;    
+          // Play when you walk past one of the planned points.
+          for (let i = 0; i < item.plannedPlaces.length; i++) {
+            const place = item.plannedPlaces[i];
+            if (!item.sound.isPlaying && Math.abs(camera.position.z - place.z) < 2) {
+              // The glass comes from a random spot to the left or right of you, a bit ahead.
+              const side = Math.random() < 0.5 ? -1 : 1;
+              item.object.position.set(
+                camera.position.x + side * (5 + Math.random() * 5),
+                1.6,
+                camera.position.z - (4 + Math.random() * 8),
+              );
+              item.sound.play();
+              item.plannedPlaces.splice(i, 1);
+              break;
+            }
+          }
+    
+          // Quieter while a story is open, so the story stays clear.
+          const level = item.random.volume * others;
+                    if (item.target !== level) {
+            item.target = level;
+            item.sound.gain.gain.setTargetAtTime(level, listener.context.currentTime, 0.3);
+          }
+        }
     // A story only plays when you are close to it (SILENT_DISTANCE).
     // While the "listen or keep walking" box is open, only that story is heard.
     for (const inst of installations) {
@@ -1492,6 +1740,18 @@ if (nearest && nearestDistance < CHOICE_RANGE) {
     renderer.setAnimationLoop(null);
     resize.disconnect();
     removers.forEach((remove) => remove());
+    baseSounds.forEach(({ sound }) => {
+      if (sound.isPlaying) sound.stop();
+      sound.disconnect();
+    });
+    spotSounds.forEach(({ sound }) => {
+      if (sound.isPlaying) sound.stop();
+      sound.disconnect();
+    });
+    randomSounds.forEach(({ sound }) => {
+      if (sound.isPlaying) sound.stop();
+      sound.disconnect();
+    });
     installations.forEach((inst) => {
       if (inst.sound.isPlaying) inst.sound.stop();
       inst.sound.disconnect();
