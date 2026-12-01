@@ -28,20 +28,28 @@ export default function CourageSurvey({ onClose }: { onClose: () => void }) {
     const [submitted, setSubmitted] = useState(false);
     const [errorMsg, setErrorMsg] = useState('');
 
+    const isFormValid = Boolean(helped && tryGoingOut);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        setSubmitting(true);
         setErrorMsg('');
+
+        if (!helped || !tryGoingOut) {
+            setErrorMsg('Please answer both multiple-choice questions before submitting.');
+            return;
+        }
+
+        setSubmitting(true);
 
         try {
             const { error } = await supabase
                 .from('survey_responses')
                 .insert([
                     {
-                        helped: helped,
-                        how_it_helped: howItHelped,
+                        helped,
+                        how_it_helped: howItHelped.trim() || null,
                         try_going_out: tryGoingOut,
-                        feedback: feedback
+                        feedback: feedback.trim() || null,
                     }
                 ]);
 

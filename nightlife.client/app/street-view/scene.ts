@@ -1303,7 +1303,7 @@ export function mountStreet(
   introTimer = window.setTimeout(beginExperience, 2500);
 
   const keys = { forward: false, back: false, left: false, right: false };
-  let paused = false;
+  const paused = false;
   const joystick = { x: 0, y: 0 };
   let joystickPointer: number | null = null;
   const lookPointers = new Map<number, { x: number; y: number }>();
