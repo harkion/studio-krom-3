@@ -89,13 +89,13 @@ export function mountStreet(
     // ---- BAR STREET: songs from the clubs (always from the same spot, start at a random moment) ----
     // x and z are placeholders. Set the real ones with the P key.
     { name: "Techno club", file: "/background.sound/bar-street/techno-club.mp3",
-      x: 4, z: -95, loop: true, fullVolumeDistance: 3, silentDistance: 18, volume: 0.5 },
-    { name: "Spanish music", file: "/background.sound/bar-street/spanish-music.mp3",
-      x: -4, z: -115, loop: true, fullVolumeDistance: 3, silentDistance: 18, volume: 0.5 },
+      x: 4, z: -95, loop: true, fullVolumeDistance: 3, silentDistance: 18, volume: 0.4, muffle: 600 },
+      { name: "Spanish music", file: "/background.sound/bar-street/spanish-music.mp3",
+        x: -4, z: -115, loop: true, fullVolumeDistance: 3, silentDistance: 18, volume: 0.4, muffle: 600 },
     { name: "Party in the USA", file: "/background.sound/bar-street/party-in-the-usa.mp3",
-      x: 4, z: -135, loop: true, fullVolumeDistance: 3, silentDistance: 18, volume: 0.5 },
+      x: 4, z: -135, loop: true, fullVolumeDistance: 3, silentDistance: 18, volume: 0.4, muffle: 600 },
     { name: "Silent disco", file: "/background.sound/bar-street/silent-disco.mp3",
-      x: -4, z: -150, loop: true, fullVolumeDistance: 3, silentDistance: 18, volume: 0.5 },
+      x: -4, z: -150, loop: true, fullVolumeDistance: 3, silentDistance: 18, volume: 0.4, muffle: 600 },
     // ---- STATION ----
     // Train: plays now and then, a random wait of 30 to 70 seconds between times.
     { name: "Train", file: "/background.sound/station/train-sound.mp3",
