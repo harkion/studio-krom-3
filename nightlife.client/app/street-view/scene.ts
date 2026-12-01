@@ -78,7 +78,8 @@ export function mountStreet(
     gapSeconds?: [number, number]; // only for loop: false. Wait between this min and max seconds
     fullVolumeDistance: number; // closer than this (metres): full volume
     silentDistance: number; // further than this (metres): no sound
-    volume: number; // 0 is silent, 1 is full
+      volume: number; // 0 is silent, 1 is full
+      muffle?: number;
   };
   // Add one line per sound. Only add lines for files that exist in public/background.sound/.
   // Example (remove the // to use it):
