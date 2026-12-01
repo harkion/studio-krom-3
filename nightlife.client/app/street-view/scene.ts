@@ -78,8 +78,10 @@ export function mountStreet(
     gapSeconds?: [number, number]; // only for loop: false. Wait between this min and max seconds
     fullVolumeDistance: number; // closer than this (metres): full volume
     silentDistance: number; // further than this (metres): no sound
-    muffle?: number; // optional: lower number = more muffled, like inside a building
-    volume: number; // 0 is silent, 1 is full
+
+      volume: number; // 0 is silent, 1 is full
+      muffle?: number;
+
   };
   // Add one line per sound. Only add lines for files that exist in public/background.sound/.
   // Example (remove the // to use it):
@@ -1303,7 +1305,7 @@ export function mountStreet(
   introTimer = window.setTimeout(beginExperience, 2500);
 
   const keys = { forward: false, back: false, left: false, right: false };
-  let paused = false;
+  const paused = false;
   const joystick = { x: 0, y: 0 };
   let joystickPointer: number | null = null;
   const lookPointers = new Map<number, { x: number; y: number }>();
