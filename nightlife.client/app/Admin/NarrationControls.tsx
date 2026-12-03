@@ -16,6 +16,7 @@ type Info = {
 };
 // GET reads the current status. POST asks the server to generate the selected voice.
 // Send the signed-in user’s token so the server can verify their admin access.
+const loginRequired = "Your narration session has expired. Sign in again to continue.";
 async function narrationRequest(storyId: string, voiceId?: string) {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
