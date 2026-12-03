@@ -410,7 +410,7 @@ export default function ShareStoryPage() {
                                 Saved to pending review queue.<br />
                                 * Required
                             </span>
-                            {submitError && <p role="alert">We couldn't confirm your submission. Your story is still here. Check your connection and try again.</p>}
+                            {submitError && <p role="alert">We couldnt confirm your submission. Your story is still here. Check your connection and try again.</p>}
                             <button
                                 type="submit"
                                 disabled={submitting || !formData.hasConsented}
