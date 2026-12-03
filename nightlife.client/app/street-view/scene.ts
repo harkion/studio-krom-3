@@ -60,7 +60,7 @@ export function mountStreet(
   // The loop plays during the whole section and fades into the next one.
   //   volume: 0 is silent, 1 is full. Keep these the quietest sounds in the project.
   const BASE_SOUNDS = [
-    { area: "Station", file: "/background.sound/station/background-loop-station.mp3", volume: 0.1},
+    { area: "Station", file: "/background.sound/station/background-loop-station.mp3", volume: 0.1 },
     { area: "Bar Street", file: "/background.sound/bar-street/background-loop-bar.mp3", volume: 0.25 },
     { area: "Alley", file: "/background.sound/alley/background-loop-alley.mp3", volume: 0.1 },
   ];
@@ -78,10 +78,8 @@ export function mountStreet(
     gapSeconds?: [number, number]; // only for loop: false. Wait between this min and max seconds
     fullVolumeDistance: number; // closer than this (metres): full volume
     silentDistance: number; // further than this (metres): no sound
-
-      volume: number; // 0 is silent, 1 is full
-      muffle?: number;
-
+    volume: number; // 0 is silent, 1 is full
+    muffle?: number; // optional: lowpass cutoff in Hz (e.g. 600). Sounds like it comes from inside a building.
   };
   // Add one line per sound. Only add lines for files that exist in public/background.sound/.
   // Example (remove the // to use it):
@@ -104,7 +102,8 @@ export function mountStreet(
       x: 6, z: -30, loop: false, gapSeconds: [30, 70], fullVolumeDistance: 5, silentDistance: 35, volume: 0.4 },
     // Announcement: from the speakers, plays now and then, a random wait of 60 to 120 seconds.
     { name: "Train announcement", file: "/background.sound/station/train-announcement.mp3",
-      x: 0, z: -45, loop: false, gapSeconds: [60, 120], fullVolumeDistance: 6, silentDistance: 35, volume: 0.3 },    // ---- ALLEY: add later ----
+      x: 0, z: -45, loop: false, gapSeconds: [60, 120], fullVolumeDistance: 6, silentDistance: 35, volume: 0.3 },
+    // ---- ALLEY: add later ----
   ];
 
   // ---- RANDOM SOUNDS: happen a few times per visit to a section, at random moments while you walk ----
@@ -130,7 +129,7 @@ export function mountStreet(
     { name: "Glass breaking", file: "/background.sound/bar-street/glass-breaking.mp3",
       area: "Bar Street", minTimes: 1, maxTimes: 2, triggerDistance: 14,
       fullVolumeDistance: 3, silentDistance: 20, volume: 0.35 },
-  ];  
+  ];
   const scene = new THREE.Scene();
 
   // Night sky, stars, moon and fog (see night-sky.ts)
@@ -149,8 +148,8 @@ export function mountStreet(
   host.prepend(renderer.domElement);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
-  scene.add(new THREE.AmbientLight(0xe0c8c0, 1.2));
-  scene.add(new THREE.HemisphereLight(0xffe2c4, 0x5a4a50, 0.7));
+  scene.add(new THREE.AmbientLight(0xe0c8c0, 0.25));
+  scene.add(new THREE.HemisphereLight(0xffe2c4, 0x5a4a50, 0.05));
 
   const placeholder = new THREE.Group();
   const floor = new THREE.Mesh(
@@ -238,6 +237,40 @@ export function mountStreet(
       textures.push(texture);
       return new THREE.MeshBasicMaterial({ map: texture });
     });
+  }
+
+  // ---- Animated materials ----
+  // Each is shared by every copy of the loop, so changing its colour in
+  // animateScene() animates all of them at once (the geometry stays merged).
+  const hash = (k: number) => {
+    const x = Math.sin(k * 12.9898) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  const PULSE_PINK = new THREE.MeshBasicMaterial({ color: 0xff4fb0 });
+  const PULSE_TEAL = new THREE.MeshBasicMaterial({ color: 0x2de2c8 });
+  const RAINBOW = new THREE.MeshBasicMaterial({ color: 0xff2d95 });
+  const BLINK_RED = new THREE.MeshBasicMaterial({ color: 0xff3a4a });
+  const TV_LIGHT = new THREE.MeshBasicMaterial({ color: 0x6ab0ff });
+  const SIGN_NO_VACANCY = signMaterial("wabisabi", "#ff5050", "#1a0808") as THREE.MeshBasicMaterial;
+  const SIGN_OPEN = signMaterial("Hello There", "#ff8ad0", "#10081a") as THREE.MeshBasicMaterial;
+  const SIGN_LAST_CALL = signMaterial("my preciouss", "#7af0e0", "#08141a") as THREE.MeshBasicMaterial;
+  const TV_COLORS = [0x6ab0ff, 0xffffff, 0x8a7aff, 0x4a8aff, 0xd0e8ff];
+  function animateScene(t: number) {
+    // terrace neon strips breathe, pink and teal in opposite phase
+    PULSE_PINK.color.setHex(0xff4fb0).multiplyScalar(0.6 + 0.4 * Math.sin(t * 2.2));
+    PULSE_TEAL.color.setHex(0x2de2c8).multiplyScalar(0.6 + 0.4 * Math.sin(t * 2.2 + Math.PI));
+    // lounge rooftop tube slowly cycles through the colours
+    RAINBOW.color.setHSL((t * 0.08) % 1, 1, 0.55);
+    // aircraft warning light on the hotel roofs
+    BLINK_RED.color.setHex(0xff3a4a).multiplyScalar(t % 1.6 < 0.25 ? 1 : 0.1);
+    // someone is watching TV in one hotel room
+    TV_LIGHT.color.setHex(TV_COLORS[Math.floor(hash(Math.floor(t * 4)) * TV_COLORS.length)]);
+    // NO VACANCY buzzes and cuts out now and then
+    SIGN_NO_VACANCY.color.setScalar(hash(Math.floor(t * 9)) > 0.86 ? 0.2 : 1);
+    // OPEN stays on, then stutters
+    SIGN_OPEN.color.setScalar(t % 3 < 2.2 ? 1 : hash(Math.floor(t * 12)) > 0.5 ? 1 : 0.15);
+    // LAST CALL pulses slowly
+    SIGN_LAST_CALL.color.setScalar(0.65 + 0.35 * Math.sin(t * 1.5));
   }
 
   // ---- Geometry collection: everything is merged per material at the end ----
@@ -588,7 +621,7 @@ export function mountStreet(
       [-1.05, 1.05].forEach((uz, k) => {
         const lt = (n + f * 3 + k) % 5 === 0 ? null : WARM;
         archWindow(side, bottom, z + uz, 0.9, 1.5, lt, CREAM);
-        if ((n + f + k) % 3 === 0) {
+        if (n % 3 === 1 && (f + k) % 2 === 0) {
           box(faceX(side, 0.55), bottom - 0.35, z + uz, 0.55, 0.45, 0.65, solid(0xe8e4dc));
           box(faceX(side, 0.58), bottom - 0.35, z + uz, 0.58, 0.3, 0.5, solid(0x8a8a92));
         }
@@ -631,12 +664,14 @@ export function mountStreet(
   const DARK = 0x0a0a10;
 
   // Neon tube lying on a wall at |x| = wallX, with a soft halo (fake bloom).
-  function tubeAt(side: number, wallX: number, y: number, z: number, height: number, length: number, color: number) {
+  function tubeAt(side: number, wallX: number, y: number, z: number, height: number, length: number,
+    color: number, core?: THREE.Material) {
     box(side * (wallX - 0.035), y, z, 0.07, height + 0.35, length + 0.35, softGlow(color, 0.22));
-    box(side * (wallX - 0.07), y, z, 0.14, height, length, glow(color));
+    box(side * (wallX - 0.07), y, z, 0.14, height, length, core ?? glow(color));
   }
-  const tube = (side: number, y: number, z: number, height: number, length: number, color: number) =>
-    tubeAt(side, 4, y, z, height, length, color);
+  const tube = (side: number, y: number, z: number, height: number, length: number,
+    color: number, core?: THREE.Material) =>
+    tubeAt(side, 4, y, z, height, length, color, core);
   function neonFrame(side: number, y: number, z: number, width: number, height: number, color: number) {
     tube(side, y + height / 2, z, 0.08, width, color);
     tube(side, y - height / 2, z, 0.08, width, color);
@@ -718,6 +753,12 @@ export function mountStreet(
     box(faceX(side, 0.3), 6.0, z - 1.6, 0.3, 4.2, 1.1, solid(0x1a0a14));
     plane(side, 3.69, 6.0, z - 1.6, 0.95, 4.0, signMaterial("HOTEL", "#ff7ac0", "#1a0a14", true));
 
+    // easter egg: a buzzing NO VACANCY sign over the lobby
+    if ((n >> 1) % 2 === 0) {
+      box(faceX(side, 0.1), 3.5, z + 1.0, 0.1, 0.38, 1.4, dark);
+      plane(side, 3.89, 3.5, z + 1.0, 1.3, 0.32, SIGN_NO_VACANCY);
+    }
+
     // windows: mostly yellow, a few dark, one boarded-up and broken
     [4.4, 6.2, 8.0, 9.8].forEach((wy, r) => {
       [z + 0.3, z + 1.7].forEach((wz, c) => {
@@ -726,7 +767,9 @@ export function mountStreet(
           for (let k = 0; k < 3; k++) box(faceX(side, 0.18), wy - 0.35 + k * 0.35, wz, 0.18, 0.2, 1.0, solid(0x7a5a3a));
           return;
         }
-        windowAt(side, wy, wz, 0.9, 1.1, (n + r * 2 + c) % 3 === 1 ? null : 0xffd860, 0x2a2a30, true);
+        const tv = r === 2 && c === 1 && n % 2 === 1;       // easter egg: flickering TV light
+        windowAt(side, wy, wz, 0.9, 1.1, tv || (n + r * 2 + c) % 3 === 1 ? null : 0xffd860, 0x2a2a30, true);
+        if (tv) box(faceX(side, 0.16), wy, wz, 0.16, 1.1, 0.9, TV_LIGHT);
       });
     });
 
@@ -736,6 +779,8 @@ export function mountStreet(
     rod("y", faceX(side, 0.14), h / 2, z - 2.4, 0.06, h, solid(0x2a262e), 8);
     box(faceX(side, 0.1), 9.3, z - 1.2, 0.1, 0.08, 2.4, solid(0x2a262e));
     roofAC(side * 5.2, h + 0.4, z + 1);
+    rod("y", side * 5.7, h + 1.8, z - 1.8, 0.04, 2.8, solid(0x2a262e), 6);       // mast with a blinking light
+    box(side * 5.7, h + 3.25, z - 1.8, 0.16, 0.16, 0.16, BLINK_RED);
     pool(side * 3.0, z, 2, 4, c1, 0.16);
   }
 
@@ -769,14 +814,14 @@ export function mountStreet(
     tubeAt(side, 5.3, h1 + 1.1, z + 0.65, 2.2, 0.06, PINK);
     tubeAt(side, 5.3, h1 + 2.25, z + 0.1, 0.06, 1.2, PINK);
     box(side * 4.7, h1 + 0.05, z + 0.1, 1.2, 0.01, 1.6, softGlow(PINK, 0.25));
-    terraceSet(side, side * 4.65, h1 + 0.04, z - 1.3);
-    terraceSet(side, side * 4.65, h1 + 0.04, z + 1.4);
-    roofAC(side * 5.7, top + 0.2, z + 1.2);
+    terraceSet(side, side * 4.45, h1 + 0.04, z - 1.3);
+    terraceSet(side, side * 4.45, h1 + 0.04, z + 1.4);
+    roofAC(side * 5.5, top + 0.2, z + 1.2);
     rod("y", side * 5.95, top - 1.5, z - 2.35, 0.06, 3.0, solid(0x2a2630), 8);
 
     // teal over pink neon strips under the terrace lip
-    tube(side, h1 - 0.35, z, 0.1, 5.0, PINK);
-    tube(side, h1 - 0.12, z, 0.1, 5.0, TEAL);
+    tube(side, h1 - 0.35, z, 0.1, 5.0, PINK, PULSE_PINK);
+    tube(side, h1 - 0.12, z, 0.1, 5.0, TEAL, PULSE_TEAL);
 
     // ground floor: gridded pink windows, red door, BAR sign, posters
     windowAt(side, 1.6, z - 1.4, 1.0, 1.3, 0xff9ac0, 0x1a1016, false);
@@ -789,7 +834,8 @@ export function mountStreet(
     for (let k = 0; k < 4; k++) box(faceX(side, 0.22), 1.55 + k * 0.08, z + 0.2, 0.22, 0.03, 0.4, solid(0xe0d8d8));
     box(faceX(side, 0.24), 1.0, z + 0.55, 0.24, 0.1, 0.06, solid(0xc8c8d0));
     box(faceX(side, 0.12), 2.8, z + 0.2, 0.12, 0.6, 1.3, solid(DARK));
-    box(faceX(side, 0.16), 2.8, z + 0.2, 0.16, 0.4, 1.1, glow(dim(PINK, 0.8)));
+    if ((n >> 1) % 2 === 0) plane(side, 3.83, 2.8, z + 0.2, 1.1, 0.4, SIGN_LAST_CALL);   // easter egg: LAST CALL
+    else box(faceX(side, 0.16), 2.8, z + 0.2, 0.16, 0.4, 1.1, glow(dim(PINK, 0.8)));
     neonFrame(side, 2.8, z + 0.2, 1.35, 0.62, c2);
     box(faceX(side, 0.05), 1.7, z - 0.62, 0.05, 0.7, 0.32, glow(dim(c2, 0.5)));
     box(faceX(side, 0.05), 1.7, z + 1.0, 0.05, 0.7, 0.25, glow(dim(c3, 0.5)));
@@ -826,6 +872,7 @@ export function mountStreet(
     tube(side, 1.1, z + 2.5, 2.2, 0.08, c3);
     box(faceX(side, 0.28), 1.7, z + 1.8, 0.28, 0.5, 0.5, glow(0xffc060));
     box(faceX(side, 0.3), 1.1, z + 1.4, 0.3, 0.1, 0.05, glow(0xffd890));
+    if ((n >> 1) % 2 === 0) plane(side, 3.8, 1.35, z - 1.5, 0.9, 0.36, SIGN_OPEN);   // easter egg: stuttering OPEN sign
 
     // upper windows, cocktail sign, rooftop name sign
     for (const wz of [-1.5, 0, 1.5])
@@ -833,7 +880,7 @@ export function mountStreet(
     cocktailSign(side, 4.1, z - 2.2, c3);
     box(faceX(side, 0.3), h + 0.9, z, 0.3, 1.0, 3.6, solid(DARK));
     box(faceX(side, 0.15), h + 0.9, z, 0.15, 1.3, 3.9, softGlow(c1, 0.2));
-    tube(side, h + 0.9, z, 0.08, 3.2, c1);
+    tube(side, h + 0.9, z, 0.08, 3.2, c1, RAINBOW);
     tube(side, h + 0.65, z, 0.08, 2.4, c2);
     tube(side, h + 1.15, z, 0.08, 2.4, c3);
     for (const sz of [-1.8, 1.8]) box(side * 5, h + 0.55, z + sz, 0.06, 0.8, 0.06, solid(DARK));
@@ -1082,24 +1129,24 @@ export function mountStreet(
     // platform furniture, repeating every 4 segments
     const slot = j % 4;
     if (slot === 0) {
-      clockZ(-3.7, 3.7, z);
-      rod("y", -3.8, 0.38, z + 2.2, 0.18, 0.76, solid(0x2f5a3a), 12);
-      rod("y", -3.8, 0.8, z + 2.2, 0.2, 0.06, solid(0x244a2e), 12);
+      clockZ(-3.4, 3.7, z);
+      rod("y", -3.4, 0.38, z + 2.2, 0.18, 0.76, solid(0x2f5a3a), 12);
+      rod("y", -3.4, 0.8, z + 2.2, 0.2, 0.06, solid(0x244a2e), 12);
     } else if (slot === 1) {
-      box(-3.7, 3.7, z, 1.5, 0.7, 0.1, solid(0x15151c));                       // departure board
+      box(-3.3, 3.7, z, 1.0, 0.7, 0.1, solid(0x15151c));                       // departure board
       for (const s of [-1, 1])
         for (let r = 0; r < 3; r++)
-          box(-3.7, 3.88 - r * 0.2, z + s * 0.055, r === 1 ? 0.85 : 1.2, 0.08, 0.02, glow(r === 0 ? 0xffb02d : 0xffe0a8));
-      for (const rx of [-4.2, -3.2]) rod("y", rx, 4.55, z, 0.015, 1.0, iron, 6);
+          box(-3.3, 3.88 - r * 0.2, z + s * 0.055, r === 1 ? 0.6 : 0.8, 0.08, 0.02, glow(r === 0 ? 0xffb02d : 0xffe0a8));
+      for (const rx of [-3.65, -2.95]) rod("y", rx, 4.55, z, 0.015, 1.0, iron, 6);
     } else if (slot === 2) {
-      box(-3.7, 4.0, z, 1.1, 0.5, 0.08, glow(0xffc030));                       // platform number sign
-      box(-3.7, 4.0, z + 0.05, 0.08, 0.32, 0.02, solid(0x15151c));
-      box(-3.7, 4.0, z - 0.05, 0.08, 0.32, 0.02, solid(0x15151c));
-      for (const rx of [-4.1, -3.3]) rod("y", rx, 4.5, z, 0.015, 0.75, iron, 6);
-      for (let k = 0; k < 3; k++) box(-3.9 + k * 0.14, 0.46, z, 0.12, 0.05, 1.6, solid(0x8a6a4a)); // slatted bench
-      for (let k = 0; k < 3; k++) box(-3.97, 0.68 + k * 0.16, z, 0.05, 0.1, 1.6, solid(0x8a6a4a));
-      box(-3.8, 0.22, z - 0.7, 0.4, 0.44, 0.06, iron);
-      box(-3.8, 0.22, z + 0.7, 0.4, 0.44, 0.06, iron);
+      box(-3.3, 4.0, z, 0.9, 0.5, 0.08, glow(0xffc030));                       // platform number sign
+      box(-3.3, 4.0, z + 0.05, 0.08, 0.32, 0.02, solid(0x15151c));
+      box(-3.3, 4.0, z - 0.05, 0.08, 0.32, 0.02, solid(0x15151c));
+      for (const rx of [-3.65, -2.95]) rod("y", rx, 4.5, z, 0.015, 0.75, iron, 6);
+      for (let k = 0; k < 3; k++) box(-3.65 + k * 0.14, 0.46, z, 0.12, 0.05, 1.6, solid(0x8a6a4a)); // slatted bench
+      for (let k = 0; k < 3; k++) box(-3.72, 0.68 + k * 0.16, z, 0.05, 0.1, 1.6, solid(0x8a6a4a));
+      box(-3.55, 0.22, z - 0.7, 0.4, 0.44, 0.06, iron);
+      box(-3.55, 0.22, z + 0.7, 0.4, 0.44, 0.06, iron);
     } else {
       box(-3.85, 0.9, z + 2, 0.4, 1.8, 0.9, solid(0x8a2a30));                  // vending machine
       box(-3.63, 1.1, z + 2, 0.04, 1.1, 0.6, glow(0xcfe8ff));
@@ -1143,6 +1190,7 @@ export function mountStreet(
       camera.aspect = host.clientWidth / Math.max(1, host.clientHeight);
       camera.updateProjectionMatrix();
       renderer.setSize(host.clientWidth, host.clientHeight);
+      animateScene(0);
       sky.update(camera, 0);
       renderer.render(scene, camera);
     };
@@ -1219,7 +1267,7 @@ export function mountStreet(
     return inst;
   });
 
-    // Create one looping base sound for every section. They all play all the time;
+  // Create one looping base sound for every section. They all play all the time;
   // only the section you are in is above volume 0.
   const baseSounds = BASE_SOUNDS.map((base) => {
     const sound = new THREE.Audio(listener);
@@ -1265,7 +1313,8 @@ export function mountStreet(
       filter.frequency.value = spot.muffle;
       sound.setFilter(filter);
     }
-    return { spot, object, sound, filter, target: spot.volume, nextPlayAt };  });
+    return { spot, object, sound, filter, target: spot.volume, nextPlayAt };
+  });
   // Create the random sounds (glass). Each one is moved to a new random spot when it plays.
   const randomSounds = RANDOM_SOUNDS.map((random) => {
     const object = new THREE.Object3D();
@@ -1478,7 +1527,7 @@ export function mountStreet(
 
   function checkNearbyInstallations() {
     if (!started) return;
-        // The closer you are to a story, the quieter all the other sounds get.
+    // The closer you are to a story, the quieter all the other sounds get.
     // others = 1: other sounds at full volume. others = 0: other sounds muted.
     let nearestStory = Infinity;
     for (const inst of installations) {
@@ -1490,7 +1539,8 @@ export function mountStreet(
     let others = (nearestStory - FULL_VOLUME_DISTANCE) / (SILENT_DISTANCE - FULL_VOLUME_DISTANCE);
     others = Math.min(1, Math.max(0, others));
     if (current !== null) others = 0; // the "listen or keep walking" box is open
-        // Base sounds: only the loop of the section you are in is heard.
+
+    // Base sounds: only the loop of the section you are in is heard.
     // It gets much quieter while a story is open, so the story stays clear.
     const areaNow = streetArea(camera.position.z);
     const sectionNow = areaNow === "Station" || areaNow === "Bar Street" ? areaNow : "Alley";
@@ -1523,7 +1573,8 @@ export function mountStreet(
           // Start from a random moment in the song, not from the beginning.
           item.sound.offset = Math.random() * (item.sound.buffer?.duration ?? 0);
           item.sound.play();
-        }        if (!isClose && item.sound.isPlaying) item.sound.stop();
+        }
+        if (!isClose && item.sound.isPlaying) item.sound.stop();
       } else if (isClose && !item.sound.isPlaying && listener.context.currentTime >= item.nextPlayAt) {
         // Plays once, then waits a random time before it may play again.
         item.sound.play();
@@ -1534,52 +1585,54 @@ export function mountStreet(
 
       // Quieter while a story is open, so the story stays clear.
       const level = item.spot.volume * others;
-            if (item.target !== level) {
+      if (item.target !== level) {
         item.target = level;
         item.sound.gain.gain.setTargetAtTime(level, listener.context.currentTime, 0.3);
       }
     }
-        // Random sounds (glass): planned at new random points each time you enter the section.
-        for (const item of randomSounds) {
-          const inSection = sectionNow === item.random.area;
-          if (inSection && !item.wasInSection) {
-            // You just entered the section: choose how many times and where.
-            const [zStart, zEnd] = SECTION_Z_RANGE[item.random.area];
-            const times = item.random.minTimes
-              + Math.floor(Math.random() * (item.random.maxTimes - item.random.minTimes + 1));
-            item.plannedPlaces = [];
-            for (let n = 0; n < times; n++) {
-              item.plannedPlaces.push(
-                new THREE.Vector3(0, 1.6, zStart + Math.random() * (zEnd - zStart)),
-              );
-            }
-          }
-          item.wasInSection = inSection;
-          if (!inSection || !item.sound.buffer) continue;    
-          // Play when you walk past one of the planned points.
-          for (let i = 0; i < item.plannedPlaces.length; i++) {
-            const place = item.plannedPlaces[i];
-            if (!item.sound.isPlaying && Math.abs(camera.position.z - place.z) < 2) {
-              // The glass comes from a random spot to the left or right of you, a bit ahead.
-              const side = Math.random() < 0.5 ? -1 : 1;
-              item.object.position.set(
-                camera.position.x + side * (5 + Math.random() * 5),
-                1.6,
-                camera.position.z - (4 + Math.random() * 8),
-              );
-              item.sound.play();
-              item.plannedPlaces.splice(i, 1);
-              break;
-            }
-          }
-    
-          // Quieter while a story is open, so the story stays clear.
-          const level = item.random.volume * others;
-                    if (item.target !== level) {
-            item.target = level;
-            item.sound.gain.gain.setTargetAtTime(level, listener.context.currentTime, 0.3);
-          }
+
+    // Random sounds (glass): planned at new random points each time you enter the section.
+    for (const item of randomSounds) {
+      const inSection = sectionNow === item.random.area;
+      if (inSection && !item.wasInSection) {
+        // You just entered the section: choose how many times and where.
+        const [zStart, zEnd] = SECTION_Z_RANGE[item.random.area];
+        const times = item.random.minTimes
+          + Math.floor(Math.random() * (item.random.maxTimes - item.random.minTimes + 1));
+        item.plannedPlaces = [];
+        for (let n = 0; n < times; n++) {
+          item.plannedPlaces.push(
+            new THREE.Vector3(0, 1.6, zStart + Math.random() * (zEnd - zStart)),
+          );
         }
+      }
+      item.wasInSection = inSection;
+      if (!inSection || !item.sound.buffer) continue;
+      // Play when you walk past one of the planned points.
+      for (let i = 0; i < item.plannedPlaces.length; i++) {
+        const place = item.plannedPlaces[i];
+        if (!item.sound.isPlaying && Math.abs(camera.position.z - place.z) < 2) {
+          // The glass comes from a random spot to the left or right of you, a bit ahead.
+          const side = Math.random() < 0.5 ? -1 : 1;
+          item.object.position.set(
+            camera.position.x + side * (5 + Math.random() * 5),
+            1.6,
+            camera.position.z - (4 + Math.random() * 8),
+          );
+          item.sound.play();
+          item.plannedPlaces.splice(i, 1);
+          break;
+        }
+      }
+
+      // Quieter while a story is open, so the story stays clear.
+      const level = item.random.volume * others;
+      if (item.target !== level) {
+        item.target = level;
+        item.sound.gain.gain.setTargetAtTime(level, listener.context.currentTime, 0.3);
+      }
+    }
+
     // A story only plays when you are close to it (SILENT_DISTANCE).
     // While the "listen or keep walking" box is open, only that story is heard.
     for (const inst of installations) {
@@ -1596,33 +1649,33 @@ export function mountStreet(
       const boxIsOpen = current !== null;
       inst.sound.setVolume(boxIsOpen && inst !== current ? 0 : 1);
     }
-    // Keep your existing choice box logic if you still want the popup when very close (e.g., within 3.5 meters)
+
+    // Choice box: show the popup when you are very close to a story.
     let nearest: Station | null = null;
     let nearestDistance = 999;
+    for (const inst of installations) {
+      const distance = camera.position.distanceTo(inst.mesh.position);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = inst;
+      }
+    }
+    if (nearest && nearestDistance < CHOICE_RANGE) {
+      current = nearest;
+      (listenBtn as HTMLButtonElement).disabled = !nearest.sound.buffer;
 
-        for (const inst of installations) {
-            const distance = camera.position.distanceTo(inst.mesh.position);
-            if (distance < nearestDistance) {
-                nearestDistance = distance;
-                nearest = inst;
-            }
-        }
-if (nearest && nearestDistance < CHOICE_RANGE) {
-            current = nearest;
-            (listenBtn as HTMLButtonElement).disabled = !nearest.sound.buffer;
-            
-            // Format demographics text if available
-            const demographics = [
-                nearest.age ? `Age ${nearest.age}` : null,
-                nearest.gender ? nearest.gender : null
-            ].filter(Boolean).join(", ");
+      // Format demographics text if available
+      const demographics = [
+        nearest.age ? `Age ${nearest.age}` : null,
+        nearest.gender ? nearest.gender : null,
+      ].filter(Boolean).join(", ");
 
-            // Display demographics above the title
-            choiceText.textContent = demographics 
-                ? `${demographics} — "${nearest.title}"` 
-                : nearest.title;
-            // Tell visitors this recording uses an AI narrator; playback stays unchanged.
-            if (nearest.audio_status === "ready" && nearest.voice_id) choiceText.textContent += " — AI-narrated";
+      // Display demographics above the title
+      choiceText.textContent = demographics
+        ? `${demographics} — "${nearest.title}"`
+        : nearest.title;
+      // Tell visitors this recording uses an AI narrator; playback stays unchanged.
+      if (nearest.audio_status === "ready" && nearest.voice_id) choiceText.textContent += " — AI-narrated";
 
       choiceBox.classList.remove("hidden");
     } else {
@@ -1637,19 +1690,18 @@ if (nearest && nearestDistance < CHOICE_RANGE) {
     const selected = current;
     if (!selected?.sound.buffer) return;
 
-        if (!loggedListens.has(selected.id)) {
-            loggedListens.add(selected.id);
-            void supabase
-                .from("story_listens")
-                .insert({ story_id: selected.id })
-                .then(({ error }) => {
-                    if (error) {
-                        console.error("Failed to log story listen:", error.message);
-                        loggedListens.delete(selected.id);
-                    }
-                });
-        }
-
+    if (!loggedListens.has(selected.id)) {
+      loggedListens.add(selected.id);
+      void supabase
+        .from("story_listens")
+        .insert({ story_id: selected.id })
+        .then(({ error }) => {
+          if (error) {
+            console.error("Failed to log story listen:", error.message);
+            loggedListens.delete(selected.id);
+          }
+        });
+    }
 
     setAudioPaused(false); // pressing Listen always turns the sound back on
     const request = ++playbackRequest;
@@ -1723,6 +1775,7 @@ if (nearest && nearestDistance < CHOICE_RANGE) {
     if (transcript.isOpen() && transcript.openKey() !== current) transcript.close();
     transcript.update(camera, delta);
 
+    animateScene(time);
     sky.update(camera, time);
     renderer.render(scene, camera);
   });

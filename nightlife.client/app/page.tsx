@@ -42,10 +42,10 @@ export default function Home() {
       <section className="home-content" aria-labelledby="home-title">
         <p className="home-eyebrow">Every night has a brighter side</p>
         <h1 id="home-title">Night Light</h1>
-        <p className="home-description">A kind stranger. A shared laugh. A moment that stayed with you.
-          Explore the street and discover real stories of connection after dark.</p>
+        <p className="home-description">A kind stranger. A shared laugh. A moment that stayed with you.</p>
+        <p className="home-description">For the ones who stay in: the night has a brighter side. Walk the street, and listen.</p>
         <Link href="/street-view" className="home-cta" onClick={enterStreet}>
-          Explore the street <span aria-hidden="true">↗</span>
+        Follow the light 
         </Link>
         <p className="home-note">Take your time. Choose a story when you’re ready to listen.</p>
         {unavailable && <p role="status" className="home-note">The street preview couldn’t load. You can still try entering the experience.</p>}
