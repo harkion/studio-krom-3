@@ -4,8 +4,7 @@ import * as THREE from "three";
 //  - PC (wider than 768px): a beam of light shoots out of the orb, then a text
 //    bubble in the orb's colour opens next to it and follows the orb on screen.
 //  - Mobile (768px or narrower): the bottom control panel turns into a text box.
-// In both, the text scrolls down by itself at a fixed speed. Scrolling by hand
-// pauses it for a moment. Any key press, or a tap/click outside the text, closes it.
+// Any key press, or a tap/click outside the text, closes it.
 // Closing the transcript never stops the story audio.
 
 // ---- Easy settings to play with ----
@@ -261,7 +260,7 @@ export function createTranscript(host: HTMLElement, choiceBox: HTMLElement, togg
         return;
       }
       if (state.mode === "desktop") placeBubble(state, camera, delta);
-      autoScroll(state, delta);
+      
     },
     dispose() {
       close();
