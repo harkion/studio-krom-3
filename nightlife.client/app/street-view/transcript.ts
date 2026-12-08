@@ -261,7 +261,7 @@ export function createTranscript(host: HTMLElement, choiceBox: HTMLElement, togg
         return;
       }
       if (state.mode === "desktop") placeBubble(state, camera, delta);
-      autoScroll(state, delta);
+      
     },
     dispose() {
       close();
