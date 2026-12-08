@@ -2,6 +2,7 @@
 import { deleteStory } from "./actions";
 import { supabase } from "@/lib/supabase";
 import LogoutButton from "./LogoutButton";
+export const dynamic = "force-dynamic";
 
 export default async function AdminOverviewPage() {
     // 1. Fetch approved stories for the 3D loop
