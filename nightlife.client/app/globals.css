@@ -42,29 +42,32 @@ body:has(.street-nav) {
     position: fixed;
     inset: 0 0 auto;
     z-index: 30;
+    height: 0;
+    pointer-events: none;
+}
+
+.street-nav-panel {
+    position: relative;
+    z-index: 1;
+    pointer-events: auto;
     transform: translateY(-100%);
     transition: transform var(--street-header-transition);
 }
 
-.street-nav[data-open="false"] {
-    animation: street-nav-enter 620ms ease-in-out;
+@starting-style {
+    .street-nav-panel {
+        transform: translateY(0);
+    }
 }
 
-@keyframes street-nav-enter {
-    0%, 25% { translate: 0 100%; }
-    100% { translate: 0 0; }
-}
-
-.street-nav[data-open="true"],
-.street-nav:has(.street-nav-panel :focus-visible) {
+.street-nav[data-open="true"] .street-nav-panel,
+.street-nav-panel:has(:focus-visible) {
     transform: translateY(0);
-    animation: none;
 }
 
 @media (hover: hover) and (pointer: fine) {
-    .street-nav:hover {
+    .street-nav:hover .street-nav-panel {
         transform: translateY(0);
-        animation: none;
     }
 }
 
@@ -84,7 +87,8 @@ body:has(.street-nav) {
 
 .street-nav-edge {
     position: absolute;
-    inset: 100% 0 auto;
+    inset: 0 0 auto;
+    pointer-events: auto;
     height: 12px;
     background: transparent;
     cursor: pointer;
@@ -96,8 +100,7 @@ body:has(.street-nav) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .street-nav {
-        animation: none !important;
+    .street-nav-panel {
         transition: none;
     }
 }
