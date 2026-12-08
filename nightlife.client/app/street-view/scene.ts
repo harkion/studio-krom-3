@@ -1765,13 +1765,13 @@ export function mountStreet(
     button.textContent = muted ? "Unmute" : "Mute";
   });
 
-  // Exit: stop every story and go back to the map.
-  makeButton("✕ Exit", () => {
-    installations.forEach((inst) => {
-      if (inst.sound.isPlaying) inst.sound.stop();
+    // Exit: stop every story and go back to the home page.
+    makeButton("✕ Exit", () => {
+      installations.forEach((inst) => {
+        if (inst.sound.isPlaying) inst.sound.stop();
+      });
+      window.location.href = "/";
     });
-    window.location.href = "/map";
-  });
 
 
   const clock = new THREE.Clock();
