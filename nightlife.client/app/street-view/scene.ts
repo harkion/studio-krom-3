@@ -1247,7 +1247,7 @@ export function mountStreet(
     inst.sound.setMaxDistance(SILENT_DISTANCE);
     inst.sound.setRolloffFactor(1);
 
-    inst.sound.setLoop(true);
+    inst.sound.setLoop(false);
     inst.mesh.add(inst.sound);
 
     if (inst.audio)
@@ -1644,8 +1644,7 @@ export function mountStreet(
       }
     }
 
-    // A story only plays when you are close to it (SILENT_DISTANCE).
-    // While the "listen or keep walking" box is open, only that story is heard.
+    // Automatically play each story once per Street View visit. Replay is explicit.
     for (const inst of installations) {
       // Keep each story and its attached audio on the closest copy of the street.
       inst.mesh.position.z = inst.z + WORLD_LENGTH * Math.round((camera.position.z - inst.z) / WORLD_LENGTH);
@@ -1654,7 +1653,10 @@ export function mountStreet(
       if (!inst.sound.buffer) continue;
 
       const isClose = distance < SILENT_DISTANCE;
-      if (isClose && !inst.sound.isPlaying) inst.sound.play();
+      if (isClose && !startedStories.has(inst) && listener.context.state === "running") {
+        inst.sound.play();
+        startedStories.add(inst);
+      }
       if (!isClose && inst.sound.isPlaying) inst.sound.stop();
 
       const boxIsOpen = current !== null;
@@ -1695,6 +1697,7 @@ export function mountStreet(
     }
   }
 
+  const startedStories = new Set<Station>();
   let playbackRequest = 0;
   const loggedListens = new Set<string | number>();
   on(listenBtn, "click", function () {
@@ -1722,6 +1725,7 @@ export function mountStreet(
       if (selected.sound.isPlaying) selected.sound.stop();
       selected.sound.setVolume(1);
       selected.sound.play();
+      startedStories.add(selected);
     }).catch(() => {
       if (disposed || request !== playbackRequest) return;
       element("audio-status").textContent = "Audio could not start. Try Replay again.";
