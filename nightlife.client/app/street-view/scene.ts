@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { wrapStreetZ, streetArea, WORLD_LENGTH } from "./loop-path";
 import { addNightSky } from "./night-sky";
 import { createTranscript, readTranscript } from "./transcript";
+import { createCloudIntro } from "./cloud-intro";
 
 export type StoryData = {
   id: string | number;
@@ -1276,7 +1277,9 @@ export function mountStreet(
       sound.setBuffer(buffer);
       sound.setLoop(true);
       sound.offset = Math.random() * buffer.duration; // start at a random moment
-      sound.setVolume(0);
+      // Silent from the very first moment. (setVolume(0) fades down over a few
+      // milliseconds, which made a short "bump" when the page opened.)
+      sound.gain.gain.setValueAtTime(0, listener.context.currentTime);
       sound.play(); // starts after the first click or key press
     });
     return { base, sound, target: -1 };
@@ -1351,7 +1354,15 @@ export function mountStreet(
     host.tabIndex = -1;
     host.focus();
   }
-  introTimer = window.setTimeout(beginExperience, 2500);
+  // ---- Cloud intro (see cloud-intro.ts) ----
+  // The camera glides down from the clouds; walking starts when it lands.
+  const cloudIntro = createCloudIntro(scene, camera, beginExperience);
+  if (cloudIntro.active) host.classList.add("sv-street--clouds");
+  // The intro text fades out while you are still in the clouds.
+  introTimer = window.setTimeout(
+    () => element("intro-screen").classList.add("leaving"),
+    cloudIntro.textDelay * 1000,
+  );
 
   const keys = { forward: false, back: false, left: false, right: false };
   const paused = false;
@@ -1765,6 +1776,7 @@ export function mountStreet(
     const delta = Math.min(clock.getDelta(), 0.05);
     const time = clock.elapsedTime;
     updateWalking(delta);
+    cloudIntro.update(delta);
     checkNearbyInstallations();
 
     installations.forEach(function (inst, i) {
@@ -1790,6 +1802,8 @@ export function mountStreet(
     disposed = true;
     sky.dispose();
     transcript.dispose();
+    cloudIntro.dispose();
+    host.classList.remove("sv-street--clouds");
     window.clearTimeout(introTimer);
     window.clearTimeout(fadeTimer);
     controls.remove();

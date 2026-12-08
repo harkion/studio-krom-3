@@ -308,3 +308,14 @@ body:has(.street-nav[data-open="true"], .street-nav-panel :focus-visible) .sv-to
   .sv-bubble { transform: none; transition: none; }
   .sv-choice-transcript { animation: none !important; }
 }
+
+/* ---- Cloud intro (see cloud-intro.ts) ---- */
+/* During the flight the intro text floats over the clouds, without the dark blur. */
+.sv-street--clouds .sv-start {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.sv-street--clouds .sv-start p {
+  text-shadow: 0 2px 16px #0b0a18, 0 0 4px #0b0a18;
+}
