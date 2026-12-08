@@ -14,8 +14,8 @@
   touch-action: none;
 }
 .sv-street button {
-  background: #7b3fe4;
-  color: white;
+  background: #7ee0d1;
+  color: #101820;
   border: none;
   padding: 14px 24px;
   border-radius: 30px;
@@ -23,7 +23,7 @@
   cursor: pointer;
 }
 .sv-street button:hover {
-  background: #9560f0;
+  background: #a6efe3;
 }
 .sv-street button:focus-visible {
   outline: 3px solid white;

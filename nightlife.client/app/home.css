@@ -43,9 +43,9 @@
   inset: -20% -15% -10%;
   background: radial-gradient(
     ellipse at 50% 5%,
-    rgba(255, 107, 157, 0.38) 0%,
-    rgba(255, 107, 157, 0.22) 30%,
-    rgba(255, 150, 190, 0.08) 55%,
+    rgba(126, 224, 209, 0.34) 0%,
+    rgba(126, 224, 209, 0.2) 30%,
+    rgba(170, 240, 230, 0.07) 55%,
     transparent 78%
   );
   mix-blend-mode: screen;
@@ -96,14 +96,14 @@
   min-height: 54px;
   padding: 0 44px;
   border-radius: 999px;
-  background: transparent;
-  color: #ff6b9d;
-  border: 1.5px solid #ff6b9d;
+  background: #7ee0d1;
+  color: #101820;
+  border: 1.5px solid #7ee0d1;
   text-decoration: none;
   font-weight: 500;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  box-shadow: 0 0 24px rgba(255, 107, 157, 0.35);
+  box-shadow: 0 0 24px rgba(126, 224, 209, 0.4);
   transition:
     background 300ms ease,
     color 300ms ease,
@@ -111,9 +111,10 @@
     transform 200ms ease;
 }
 .home-cta:hover {
-  background: #ff6b9d;
-  color: #17212b;
-  box-shadow: 0 0 40px rgba(255, 107, 157, 0.6);
+  background: #a6efe3;
+  border-color: #a6efe3;
+  color: #101820;
+  box-shadow: 0 0 40px rgba(126, 224, 209, 0.65);
   transform: translateY(-2px);
 }
 
