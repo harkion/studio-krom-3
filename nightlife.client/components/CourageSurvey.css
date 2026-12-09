@@ -30,3 +30,26 @@
   .courage-survey { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); border-radius: 20px; }
   .survey-content { padding: 0 16px max(20px, env(safe-area-inset-bottom)); }
 }
+
+.survey-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 20px;
+  padding: 4px;
+  border: 1px solid #35434f;
+  border-radius: 14px;
+  background: #101820;
+}
+.survey-tabs button {
+  padding: 6px 8px;
+  border-radius: 10px;
+  color: #c1cdd7;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.survey-tabs button[aria-selected="true"] {
+  background: #233b42;
+  color: #a4f3e7;
+  box-shadow: inset 0 -2px #7ee0d1;
+}

@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import './CourageSurvey.css';
-import Link from 'next/link';
+import ShareStoryForm from './ShareStoryForm';
 import { supabase } from '@/lib/supabase';
 
 export default function CourageSurvey({ onClose }: { onClose: () => void }) {
+    const [tab, setTab] = useState<'feedback' | 'story'>('feedback');
+    const storyTab = useRef<HTMLButtonElement>(null);
     const dialog = useRef<HTMLDialogElement>(null);
     // Native modal focus handling keeps keyboard and touch interactions inside feedback.
     useEffect(() => {
@@ -71,15 +73,34 @@ export default function CourageSurvey({ onClose }: { onClose: () => void }) {
                 {/* Close Button */}
                 <button 
                     onClick={onClose}
-                    aria-label="Close feedback" type="button" className="survey-close"
+                    aria-label="Close end-of-loop dialog" type="button" className="survey-close"
                 >
                     ✕
                 </button>
 
+                <h2 id="survey-heading" className="mb-4 font-serif text-white">You’ve Reached the End of the Loop</h2>
+                <div className="survey-tabs" role="tablist" aria-label="End of loop"
+                    onKeyDown={(event) => {
+                        const next = event.key === 'Home' ? 'feedback' : event.key === 'End' ? 'story'
+                            : ['ArrowLeft', 'ArrowRight'].includes(event.key) ? (tab === 'feedback' ? 'story' : 'feedback') : null;
+                        if (!next) return;
+                        event.preventDefault();
+                        setTab(next);
+                        dialog.current?.querySelector<HTMLButtonElement>(`#loop-tab-${next}`)?.focus();
+                    }}>
+                    {(['feedback', 'story'] as const).map((item) => (
+                        <button key={item} ref={item === 'story' ? storyTab : undefined}
+                            type="button" role="tab" id={`loop-tab-${item}`}
+                            aria-controls={`loop-panel-${item}`} aria-selected={tab === item}
+                            tabIndex={tab === item ? 0 : -1} onClick={() => setTab(item)}>
+                            {item === 'feedback' ? 'Feedback' : 'Share your story'}
+                        </button>
+                    ))}
+                </div>
+                <section role="tabpanel" id="loop-panel-feedback" aria-labelledby="loop-tab-feedback" hidden={tab !== 'feedback'}>
                 {!submitted ? (
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <div>
-                            <h2 id="survey-heading" className="text-2xl font-serif text-white mb-2">You’ve Reached the End of the Loop</h2>
                             <p className="text-xs text-slate-400">
                                 Your thoughts help us understand how this space supports our community.
                             </p>
@@ -180,7 +201,7 @@ export default function CourageSurvey({ onClose }: { onClose: () => void }) {
                     /* Thank You View + Share Your Story CTA */
                     <div className="text-center py-6 space-y-6">
                         <div>
-                            <h2 id="survey-heading" className="text-2xl font-serif text-white mb-2">Thank You!</h2>
+                            <h3 className="text-2xl font-serif text-white mb-2">Thank you!</h3>
                             <p className="text-sm text-slate-300">
                                 Your voice matters to us and helps make our community safer and more connected.
                             </p>
@@ -188,12 +209,14 @@ export default function CourageSurvey({ onClose }: { onClose: () => void }) {
 
                         <div className="pt-4 border-t border-[#35434f] space-y-3">
                             <p className="text-xs text-slate-400">Have your own experience to add to the loop?</p>
-                            <Link 
-                                href="/ShareStory" 
+                            <button type="button" onClick={() => {
+                                setTab('story');
+                                storyTab.current?.focus();
+                            }}
                                 className="inline-block w-full py-3 !bg-slate-800 hover:!bg-slate-700 border !border-slate-600 !text-white font-medium rounded-xl text-xs uppercase tracking-wider transition text-center"
                             >
                                 Share Your Own Story
-                            </Link>
+                            </button>
                         </div>
 
                         <button 
@@ -204,6 +227,10 @@ export default function CourageSurvey({ onClose }: { onClose: () => void }) {
                         </button>
                     </div>
                 )}
+                </section>
+                <section role="tabpanel" id="loop-panel-story" aria-labelledby="loop-tab-story" hidden={tab !== 'story'}>
+                    <ShareStoryForm embedded />
+                </section>
             </div>
         </dialog>, document.body
     );
