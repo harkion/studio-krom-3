@@ -63,7 +63,7 @@ export function mountStreet(
   const BASE_SOUNDS = [
     { area: "Station", file: "/background.sound/station/background-loop-station.mp3", volume: 0.1 },
     { area: "Bar Street", file: "/background.sound/bar-street/background-loop-bar.mp3", volume: 0.25 },
-    { area: "Alley", file: "/background.sound/alley/background-loop-alley.mp3", volume: 0.1 },
+    { area: "Alley", file: "/background.sound/alley/alley-night-traffic.mp3", volume: 0.18 },
   ];
   const BASE_VOLUME_DURING_STORY = 0; // 0 = completely muted while you are at a story
   const BASE_FADE_SECONDS = 0.8; // bigger number = slower fade between sections
@@ -76,6 +76,7 @@ export function mountStreet(
     x: number; // where the sound is
     z: number; // where the sound is (z is negative when you walk forward)
     loop: boolean; // true: plays all the time. false: plays now and then.
+    duration?: number; // optional cap for a long recording used as a short cue
     gapSeconds?: [number, number]; // only for loop: false. Wait between this min and max seconds
     fullVolumeDistance: number; // closer than this (metres): full volume
     silentDistance: number; // further than this (metres): no sound
@@ -104,7 +105,15 @@ export function mountStreet(
     // Announcement: from the speakers, plays now and then, a random wait of 60 to 120 seconds.
     { name: "Train announcement", file: "/background.sound/station/train-announcement.mp3",
       x: 0, z: -45, loop: false, gapSeconds: [60, 120], fullVolumeDistance: 6, silentDistance: 35, volume: 0.3 },
-    // ---- ALLEY: add later ----
+    // ---- ALLEY ----
+    { name: "Distant voices", file: "/background.sound/alley/alley-distant-voices.mp3",
+      x: -5, z: -165, loop: true, fullVolumeDistance: 3, silentDistance: 12, volume: 0.16, muffle: 650 },
+    { name: "Passing footsteps", file: "/background.sound/alley/alley-footsteps.mp3",
+      x: 3, z: -187, loop: false, gapSeconds: [20, 40], fullVolumeDistance: 3, silentDistance: 12, volume: 0.15 },
+    { name: "Occasional wind", file: "/background.sound/alley/alley-wind.mp3",
+      x: -3, z: -207, loop: false, duration: 7, gapSeconds: [24, 45], fullVolumeDistance: 3, silentDistance: 13, volume: 0.10 },
+    { name: "Passing train near Station", file: "/background.sound/alley/alley-train-pass.mp3",
+      x: 6, z: -232, loop: false, gapSeconds: [45, 80], fullVolumeDistance: 4, silentDistance: 16, volume: 0.20 },
   ];
 
   // ---- RANDOM SOUNDS: happen a few times per visit to a section, at random moments while you walk ----
@@ -1297,6 +1306,7 @@ export function mountStreet(
     sound.setMaxDistance(spot.silentDistance);
     sound.setRolloffFactor(1);
     sound.setLoop(spot.loop);
+    sound.duration = spot.duration;
     sound.setVolume(spot.volume);
     object.add(sound);
 
@@ -1590,7 +1600,7 @@ export function mountStreet(
         // Plays once, then waits a random time before it may play again.
         item.sound.play();
         const [minGap, maxGap] = item.spot.gapSeconds ?? [20, 60];
-        item.nextPlayAt = listener.context.currentTime + (item.sound.buffer?.duration ?? 0)
+        item.nextPlayAt = listener.context.currentTime + (item.sound.duration ?? item.sound.buffer.duration)
           + minGap + Math.random() * (maxGap - minGap);
       }
 
